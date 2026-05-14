@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="grid">
+    <article class="panel">
+        <h2>BMI Calculator</h2>
+        <form action="{{ url_for('bmi') }}" method="post" class="stack ajax-form" data-form-kind="bmi">
+            <label>
+                Height (cm)
+                <input type="number" name="height_cm" step="0.1" min="1" value="{{ user.height_cm or '' }}" required>
+            </label>
+            <label>
+                Weight (kg)
+                <input type="number" name="weight_kg" step="0.1" min="1" value="{{ user.weight_kg or '' }}" required>
+            </label>
+            <button type="submit">Calculate BMI</button>
+        </form>
+
+        {% set bmi_card = bmi_result or latest_bmi %}
+        <div id="bmi-card" class="result-card bmi-{{ bmi_card.category|lower if bmi_card else 'healthy' }} {% if not bmi_card %}hidden{% endif %}">
+            <p class="result-label">Latest BMI</p>
+            <strong id="bmi-value">{{ bmi_card.value if bmi_result else bmi_card.bmi_value if bmi_card else '' }}</strong>
+            <span id="bmi-category">{{ bmi_card.category if bmi_card else '' }}</span>
+        </div>
+    </article>
+
+    <article class="panel">
+        <h2>Log Meal</h2>
+        <form action="{{ url_for('log_meal') }}" method="post" class="stack ajax-form" data-form-kind="meal">
+            <label>
+                Meal Type
+                <select name="meal_type" required>
+                    <option value="">Select meal</option>
+                    <option value="Breakfast">Breakfast</option>
+                    <option value="Lunch">Lunch</option>
+                    <option value="Dinner">Dinner</option>
+                    <option value="Snack">Snack</option>
+                </select>
+            </label>
+            <label>
+                Food Item
+                <input type="text" name="food_item" placeholder="e.g. Oatmeal with banana" required>
+            </label>
+            <label>
+                Calories (optional)
+                <input type="number" name="calories" min="1" placeholder="Auto-estimated if blank">
+            </label>
+            <label>
+                Date
+                <input type="date" name="meal_date" value="{{ selected_date.isoformat() }}" required>
+            </label>
+            <button type="submit">Save Meal</button>
+        </form>
+    </article>
+
+    <article class="panel emphasis">
+        <h2>Daily Intake</h2>
+        <p id="total-calories" class="metric">{{ total_calories }} kcal</p>
+        <div class="progress">
+            <div id="progress-bar" class="progress-bar" style="width: {{ calorie_progress }}%;"></div>
+        </div>
+        <p id="calorie-progress-text" class="muted">{{ calorie_progress }}% of a 2000 kcal reference target for {{ selected_date.strftime('%b %d, %Y') }}</p>
+
+        <form action="{{ url_for('suggest') }}" method="post" class="inline-form ajax-form" data-form-kind="suggestion">
+            <input type="hidden" name="meal_date" value="{{ selected_date.isoformat() }}">
+            <button type="submit">Get Meal Suggestion</button>
+        </form>
+
+        <div id="suggestion-box" class="suggestion-box {% if not suggestion %}hidden{% endif %}">
+            {{ suggestion or '' }}
+        </div>
+    </article>
+
+    <article class="panel full-width workout-panel">
+        <div class="panel-heading">
+            <div>
+                <h2>Weekly Workout Suggestions</h2>
+                <p id="workout-profile-description" class="muted">{{ workout_profiles[workout_profile].description }}</p>
+            </div>
+        </div>
+
+        <form action="{{ url_for('workout') }}" method="post" class="workout-form ajax-form" data-form-kind="workout">
+            <input type="hidden" name="meal_date" value="{{ selected_date.isoformat() }}">
+            <label>
+                Workout Style
+                <select name="workout_profile">
+                    {% for profile_key in workout_profile_keys %}
+                    <option value="{{ profile_key }}" {% if profile_key == workout_profile %}selected{% endif %}>{{ workout_profiles[profile_key].label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>
+                Workout Day
+                <select name="workout_day">
+                    {% for day_name in workout_day_names %}
+                    <option value="{{ day_name }}" {% if day_name == active_workout_day %}selected{% endif %}>{{ day_name }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <button type="submit">Show Workout</button>
+        </form>
+
+        <div class="workout-highlight">
+            <p class="eyebrow">Selected Day</p>
+            <h3 id="workout-title">{{ active_workout_day }} - {{ active_workout.focus }}</h3>
+            <p id="workout-goal">{{ active_workout.goal }}</p>
+            <ul id="exercise-list" class="exercise-list">
+                {% for exercise in active_workout.exercises %}
+                <li>{{ exercise }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        <div id="week-grid" class="week-grid">
+            {% for day_name, workout in weekly_workout_plan.items() %}
+            <div class="day-card {% if day_name == active_workout_day %}active-day{% endif %}">
+                <p class="day-name">{{ day_name }}</p>
+                <strong>{{ workout.focus }}</strong>
+                <span>{{ workout.goal }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </article>
+    
+    <article class="panel full-width">
+        <div class="panel-heading">
+            <h2 id="meals-heading">Meals for {{ selected_date.strftime('%b %d, %Y') }}</h2>
+            <a href="{{ url_for('history') }}">View full history</a>
+        </div>
+
+        <p id="error-box" class="error {% if not error %}hidden{% endif %}">{{ error or '' }}</p>
+
+        <div id="meal-table-wrap" class="table-wrap {% if not meal_logs %}hidden{% endif %}">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Meal</th>
+                        <th>Food</th>
+                        <th>Calories</th>
+                    </tr>
+                </thead>
+                <tbody id="meal-table-body">
+                    {% for meal in meal_logs %}
+                    <tr>
+                        <td>{{ meal.meal_type }}</td>
+                        <td>{{ meal.food_item }}</td>
+                        <td>{{ meal.calories }} kcal</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <p id="meal-empty-state" class="muted {% if meal_logs %}hidden{% endif %}">No meals logged for this date yet.</p>
+    </article>
+</section>
+{% endblock %}

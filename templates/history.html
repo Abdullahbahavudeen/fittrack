@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block content %}
+<section class="grid history-grid">
+    <article class="panel">
+        <h2>BMI History</h2>
+        {% if bmi_records %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>BMI</th>
+                        <th>Category</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for record in bmi_records %}
+                    <tr>
+                        <td>{{ record.recorded_on.strftime('%b %d, %Y') }}</td>
+                        <td>{{ record.bmi_value }}</td>
+                        <td>{{ record.category }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="muted">No BMI records yet.</p>
+        {% endif %}
+    </article>
+
+    <article class="panel">
+        <h2>Meal History</h2>
+        {% if meal_logs %}
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Meal</th>
+                        <th>Food</th>
+                        <th>Calories</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for meal in meal_logs %}
+                    <tr>
+                        <td>{{ meal.meal_date.strftime('%b %d, %Y') }}</td>
+                        <td>{{ meal.meal_type }}</td>
+                        <td>{{ meal.food_item }}</td>
+                        <td>{{ meal.calories }} kcal</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="muted">No meal logs yet.</p>
+        {% endif %}
+    </article>
+</section>
+{% endblock %}
